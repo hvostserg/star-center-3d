@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
+<title>Ашдод 3D: наши объекты</title>
+<link rel="stylesheet" href="lib/vendor.css"><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="map"></div><div id="load" role="status">Загружаю карту…</div><div id="pins"></div>
+<aside id="side">
+  <header><h1>Ашдод 3D</h1><p id="count"></p></header>
+  <form id="search"><input id="q" type="search" placeholder="Адрес или координаты" aria-label="Адрес или координаты"><button>Найти</button></form>
+  <div id="filters" role="group" aria-label="Статус объекта"></div>
+  <ul id="list"></ul>
+  <button id="add" class="primary edit-only">Добавить объект</button>
+  <details id="places" open><summary>Районы и промзоны</summary><div id="zones"></div></details>
+  <footer class="edit-only"><button id="export">Сохранить в файл</button><button id="import">Загрузить из файла</button></footer>
+</aside>
+<div id="tools">
+  <button id="sat" aria-pressed="false">Спутник</button><button id="spin" aria-pressed="false">Вращение</button><button id="top" aria-pressed="false">Вид сверху</button><button id="home">Весь город</button><button id="clean">Скрыть панели</button><button id="full">На весь экран</button>
+</div>
+<section id="panel" hidden></section>
+<div id="hint" role="status" hidden></div>
+<input type="file" id="fProj" accept=".js,.json" hidden><input type="file" id="fGlb" accept=".glb" hidden>
+<script src="lib/vendor.js"></script><script src="data/city.js"></script><script src="data/projects.js"></script><script src="data/floors.js"></script><script src="shot.js"></script><script src="lift.js"></script><script src="tour.js"></script><script src="walk.js"></script><script src="app.js"></script>
+</body></html>
