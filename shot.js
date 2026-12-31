@@ -29,7 +29,9 @@ async function take({R,scene,cam,solid,foot,from,hide=[],lamps=[],w=3840,h=2160,
   const mask=new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:'varying vec3 p;void main(){vec4 t=vec4(position,1.);\n#ifdef USE_INSTANCING\nt=instanceMatrix*t;\n#endif\nt=modelMatrix*t;p=t.xyz;gl_Position=projectionMatrix*viewMatrix*t;}',fragmentShader:'varying vec3 p;uniform float f;void main(){float k=step(abs(p.y-f),.006);gl_FragColor=vec4(vec3(k),1.);}',uniforms:{f:{value:foot}}});
   const g=(i,b)=>{let r=0,k=1/b;for(;i;i=i/b|0,k/=b)r+=i%b*k;return r},clear=t=>{R.setRenderTarget(t);R.clear()},bg=scene.background,fog=scene.fog;
   const alive=()=>{if(stopped())throw Error('stop')};
-  const pass=(i,n)=>{down.forEach((l,k)=>{const p=D[(i*4+k)*37%D.length];l.position.copy(p);l.target.position.set(p.x,p.y-3,p.z)});up.forEach((l,k)=>{const p=U[(i*3+k)*53%U.length];l.position.copy(p);l.target.position.set(p.x,p.y+3,p.z)});
+  // шаг без общих делителей с числом ламп, иначе свет идёт только от нескольких
+  const nod=(a,b)=>b?nod(b,a%b):a,co=(k,n)=>{while(nod(k,n)>1)k++;return k},sd=co(37,D.length),su=co(53,U.length);
+  const pass=(i,n)=>{down.forEach((l,k)=>{const p=D[(i*4+k)*sd%D.length];l.position.copy(p);l.target.position.set(p.x,p.y-3,p.z)});up.forEach((l,k)=>{const p=U[(i*3+k)*su%U.length];l.position.copy(p);l.target.position.set(p.x,p.y+3,p.z)});
     const jx=g(i+1,2)-.5,jy=g(i+1,3)-.5;cc.setViewOffset(w,h,jx,jy,w,h);R.shadowMap.needsUpdate=true;R.setRenderTarget(T.pass);R.render(scene,cc);sum.u.a.value=T.a.texture;sum.u.b.value=T.pass.texture;blit(sum,T.b);[T.a,T.b]=[T.b,T.a];
     if(!n)return;
     mir.position.set(cam.position.x,2*foot-cam.position.y,cam.position.z);mir.rotation.set(-e.x+(g(i+1,5)-.5)*.02,e.y+(g(i+1,7)-.5)*.008,0,'YXZ');mir.updateMatrixWorld();R.clippingPlanes=[plane];R.setRenderTarget(T.rp);R.render(scene,mir);R.clippingPlanes=old.clip;sum.u.a.value=T.ra.texture;sum.u.b.value=T.rp.texture;blit(sum,T.rb);[T.ra,T.rb]=[T.rb,T.ra];
