@@ -78,7 +78,7 @@ async function enter({o,d,map,buildings,onExit,top}){
   // эскалаторы принадлежат обоим этажам: по ним можно подняться и спуститься
   if(levels[1])levels[0].g.traverse(n=>{if(n.isMesh&&/^es/.test(n.material.name))levels[1].solid.push(n)});
   const esc=d.esc?escalators(d):null;if(esc){levels[0].g.traverse(n=>{if(n.isMesh&&/^es(step|edge)$/.test(n.material.name))n.visible=false});levels[0].g.add(esc.g)}top=Math.min(+top||0,levels.length-1);const T0=levels[top];
-  const lf=d.lifts&&window.Lifts?Lifts.make(d,scene,levels,f=>{put(f);buttons()}):null;
+  const lf=d.lifts&&window.Lifts?Lifts.make(d,scene,levels,f=>{put(f);buttons()}):null;if(d.guide&&window.Guide)Guide.make(d,levels);
   scene.add(new THREE.HemisphereLight(0xffffff,0xc9bfae,1.75));const sun=new THREE.DirectionalLight(0xfff4e0,.7);sun.position.set(-.6,1,.5);scene.add(sun);
   const lamps=d.lights.map(()=>{const l=new THREE.PointLight(0xfff0d8,16,22,1.5);scene.add(l);return l});
   const gr=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),new THREE.MeshBasicMaterial({color:0xd9d8d1}));gr.rotation.x=-Math.PI/2;gr.position.y=-.06;scene.add(gr);
