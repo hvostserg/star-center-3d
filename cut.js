@@ -52,8 +52,8 @@ function slice(s,res){const{T,K,B}=data,w=Math.min(4096,Math.ceil((s.u1-s.u0)*re
 const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-60,uniforms:{t:{value:null},z:{value:new THREE.Vector2()},m:{value:.1}},
   vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec2 q;uniform sampler2D t;uniform vec2 z;uniform float m;
-    void main(){vec2 c=texture2D(t,q).rg,p=q*z,e=min(p,z-p);vec3 red=vec3(.83,.09,.12);float per=exp2(ceil(log2(m*6.))),h=abs(fract((p.x+p.y)/per)-.5)*2.,w=smoothstep(.34,.48,h);
-      vec2 o=m*1.1/z;float g=max(max(texture2D(t,q+vec2(o.x,0.)).r,texture2D(t,q-vec2(o.x,0.)).r),max(texture2D(t,q+vec2(0.,o.y)).r,texture2D(t,q-vec2(0.,o.y)).r)),f=smoothstep(.3,.6,c.g),l=smoothstep(.12,.4,max(c.r,g));vec3 col=mix(mix(vec3(1.,.87,.85),red,w),red,l);float a=max(f,l);
+    void main(){vec2 c=texture2D(t,q).rg,p=q*z,e=min(p,z-p);vec3 red=vec3(.83,.09,.12);float per=exp2(ceil(log2(m*6.))),fine=exp2(ceil(log2(m*4.2)*2.)/2.),k0=(p.x+p.y)/fine,h=abs(fract(k0)-.5)*2.,aa=clamp(fwidth(k0)*1.2,.08,.9),w=mix(smoothstep(.5-aa,.5+aa,h),.55,smoothstep(.45,.8,fwidth(k0)));
+      vec2 o=m*.6/z;float g=max(max(texture2D(t,q+vec2(o.x,0.)).r,texture2D(t,q-vec2(o.x,0.)).r),max(texture2D(t,q+vec2(0.,o.y)).r,texture2D(t,q-vec2(0.,o.y)).r)),f=smoothstep(.3,.6,c.g),l=smoothstep(.12,.4,max(c.r,g));vec3 col=mix(mix(vec3(1.,.84,.82),red,w),red,l);float a=max(f,l);
       // рамка плоскости: красный штрих-пунктир
       float b=min(e.x,e.y),s=e.x<e.y?p.y:p.x,k=fract(s/(per*6.)),d=step(k,.58)+step(.74,k)*step(k,.84);float r=(1.-smoothstep(m*3.,m*4.,b))*d;col=mix(mix(vec3(.85,.3,.3),col,step(.02,a)),red,r);a=max(max(a,r),.05);gl_FragColor=vec4(col,a);}`});
 const quad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);quad.matrixAutoUpdate=false;quad.renderOrder=6;quad.frustumCulled=false;quad.userData.nosun=true;
