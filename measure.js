@@ -60,7 +60,7 @@ function click(pt){const s=aim(pt);if(!s)return hint('Здесь не за чт�
 
 /* ---------- кнопки ---------- */
 const box=$('#meas'),btn=$('#mtools'),bH=$('#mH'),bL=$('#mL'),bC=$('#mC');
-function bar(){bH.setAttribute('aria-pressed',mode==='h');bL.setAttribute('aria-pressed',mode==='l');bC.disabled=!list.length;btn.setAttribute('aria-pressed',!box.hidden);box.style.bottom=innerHeight-$('#tools').getBoundingClientRect().top+6+'px'}
+function bar(){bH.setAttribute('aria-pressed',mode==='h');bL.setAttribute('aria-pressed',mode==='l');bC.disabled=!list.length;btn.setAttribute('aria-pressed',!box.hidden);document.body.classList.toggle('tooling',!box.hidden);box.style.bottom=innerHeight-$('#tools').getBoundingClientRect().top+6+'px'}
 function set(m){noGhost();first=aimed=null;mark(null);mode=m;document.body.classList.toggle('measuring',!!m);if(m){ctx.begin();stop();stale=true;hint(TEXT[m][0],true)}else hint('');bar()}
 const off=()=>{if(mode)set(null)};
 btn.onclick=()=>{box.hidden=!box.hidden;if(box.hidden)off();bar()};bH.onclick=()=>set(mode==='h'?null:'h');bL.onclick=()=>set(mode==='l'?null:'l');
