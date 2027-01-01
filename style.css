@@ -114,3 +114,7 @@ body.planning #panel,body.planning #flags,body.planning #pins,body.planning #rul
 @media(prefers-reduced-transparency:reduce){#tools,#meas,#walkbar,#walktip,#walklift,#side,#panel,#areas{background:var(--bg)}}
 #side,#panel,#areas,.views,#list{scrollbar-width:thin;scrollbar-color:#17242d4d transparent}
 @media(min-width:761px){#panel{gap:9px}#panel p{line-height:1.38;letter-spacing:-.012em}.floors>*{padding:5px 9px}}
+/* ластик */
+#mE{display:flex;align-items:center;gap:6px}body.erasing .maplibregl-canvas{cursor:pointer}body.erasing .rl{pointer-events:auto;cursor:pointer}
+#rulers .kill .line{stroke:#e02020;stroke-width:5}.rl.kill{background:#e02020!important;text-decoration:line-through;opacity:1}
+@media(max-width:760px){#meas{flex-wrap:wrap;justify-content:center;width:calc(100vw - 16px)}#meas button{flex:1 1 auto;justify-content:center}}
