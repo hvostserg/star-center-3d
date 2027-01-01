@@ -4,7 +4,7 @@ window.Measure=ctx=>{'use strict';
 const{map,cam,THREE,models,prisms,hint,stop}=ctx,V3=THREE.Vector3,$=s=>document.querySelector(s);
 const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),labels=document.createElement('div');svg.id='rulers';labels.id='rulerlabels';$('#pins').before(svg,labels);
 const coarse=matchMedia('(pointer:coarse)').matches,CORNER=coarse?26:15,EDGE=coarse?20:10;
-const COLOR={h:'#d6246e',l:'#0b5f7a'},TEXT={h:['Щёлкните нижнюю точку. Линейка сама цепляется к углам и краям.','Теперь ведите вверх и щёлкните верхнюю точку.'],l:['Щёлкните первую точку. Линейка сама цепляется к углам и краям.','Теперь щёлкните вторую точку. Длина считается по горизонтали.']};
+const COLOR={h:'#d6246e',l:'#0b5f7a'},TEXT={h:['Щёлкните нижнюю точку. Линейка сама цепляется к углам и краям.','Теперь ведите вверх и щёлкните верхнюю точку.'],l:['Щёлкните первую точку. Линейка сама цепляется к углам и краям.','Теперь щёлкните вторую точку. Длина считается по горизонтали.'],e:['Нажмите на размер, который нужно стереть. Остальные останутся.']};
 let mode=null,first=null,ghost=null,segs=null,list=[],stale=true,boxes=[],raf=0,lastPt=null;
 
 /* ---------- что есть вокруг: рёбра модели и соседних домов ---------- */
@@ -43,7 +43,7 @@ function aim(pt){const s=snap(pt);if(!first)return s||free(pt);if(mode==='l')ret
 /* ---------- сами линейки ---------- */
 const ruler=(m,a,b)=>{const to=m==='h'?new V3(a.p.x,b.p.y,a.p.z):new V3(b.p.x,a.p.y,b.p.z),city=!!(a.city||b.city),d=a.p.distanceTo(to)/ctx.ratio(a.p);return{m,a:a.p,b:to,real:b.p,d,text:city?`≈ ${d.toFixed(1)} м`:`${d.toFixed(2)} м`}};
 const shape=(r,temp)=>{const g=document.createElementNS(NS,'g');g.style.color=COLOR[r.m];g.innerHTML='<path class="dash"/><path class="halo"/><path class="line"/>';if(temp)g.classList.add('temp');const l=document.createElement('div');l.className='rl';l.style.background=COLOR[r.m];const t=document.createElement('span');t.textContent=r.text;l.append(t);
-  if(!temp){const x=document.createElement('button');x.type='button';x.textContent='×';x.title='Стереть эту линейку';x.setAttribute('aria-label','Стереть эту линейку');x.onclick=()=>{list=list.filter(q=>q!==r);g.remove();l.remove();bar()};l.append(x)}
+  if(!temp){const x=document.createElement('button');x.type='button';x.textContent='×';x.title='Стереть эту линейку';x.setAttribute('aria-label','Стереть эту линейку');x.onclick=e=>{e.stopPropagation();wipe(r)};l.append(x);l.onclick=()=>mode==='e'&&wipe(r);l.onmouseenter=()=>mode==='e'&&!coarse&&target(r);l.onmouseleave=()=>target(null)}
   svg.append(g);labels.append(l);r.g=g;r.l=l;r.t=t;return r};
 function place(r){const a=proj(r.a),b=proj(r.b),c=proj(r.real),ok=a.w>0&&b.w>0&&map.getZoom()>14;r.g.style.display=r.l.style.display=ok?'':'none';if(!ok)return;
   const dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy)||1,u=-dy/n*7,v=dx/n*7,[dash,halo,line]=r.g.children,d=`M${a.x} ${a.y}L${b.x} ${b.y}M${a.x-u} ${a.y-v}L${a.x+u} ${a.y+v}M${b.x-u} ${b.y-v}L${b.x+u} ${b.y+v}`;halo.setAttribute('d',d);line.setAttribute('d',d);dash.setAttribute('d',c.w>0&&Math.hypot(c.x-b.x,c.y-b.y)>3?`M${b.x} ${b.y}L${c.x} ${c.y}`:'');
@@ -54,18 +54,22 @@ const noGhost=()=>{if(ghost?.g){ghost.g.remove();ghost.l.remove()}ghost=null};
 // что закрыто зданием, показываем бледнее; проверяем не чаще нескольких раз в секунду
 let hidT=0;const fade=()=>{if(hidT||!list.length)return;hidT=setTimeout(()=>{hidT=0;if(stale||!segs)build();for(const r of list){const q=new V3().lerpVectors(r.a,r.b,.5),v=seen(r.a)||seen(r.b)||seen(q);r.g.classList.toggle('behind',!v);r.l.classList.toggle('behind',!v)}},180)};
 let aimed=null;const frame=()=>{for(const r of list)place(r);if(ghost)place(ghost);mark(aimed||first);fade()};
-function hover(pt){if(coarse)return;lastPt=pt;if(!mode||raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!mode||!lastPt||map.isMoving())return;aimed=aim(lastPt);noGhost();if(first&&aimed){ghost=shape(ruler(mode,first,aimed),true);place(ghost)}mark(aimed||first)})}
-function click(pt){const s=aim(pt);if(!s)return hint('Здесь не за что зацепиться. Щёлкните на здании или на земле.');if(!first){first=s;aimed=null;mark(s);return hint(TEXT[mode][1],true)}
+// ластик: стирает один размер, самый близкий к нажатию
+const wipe=r=>{list=list.filter(q=>q!==r);r.g.remove();r.l.remove();if(mode==='e'&&!list.length)set(null);else bar()};
+const target=r=>{for(const q of list){q.g.classList.toggle('kill',q===r);q.l.classList.toggle('kill',q===r)}};
+function near(pt){let best=null,bd=coarse?30:16;for(const r of list){if(r.g.style.display==='none')continue;const a=proj(r.a),b=proj(r.b),dx=b.x-a.x,dy=b.y-a.y,k=Math.max(0,Math.min(1,((pt.x-a.x)*dx+(pt.y-a.y)*dy)/(dx*dx+dy*dy||1))),q=r.l.getBoundingClientRect(),d=Math.min(Math.hypot(a.x+dx*k-pt.x,a.y+dy*k-pt.y),Math.hypot(Math.max(q.left-pt.x,0,pt.x-q.right),Math.max(q.top-pt.y,0,pt.y-q.bottom)));if(d<bd){bd=d;best=r}}return best}
+function hover(pt){if(coarse)return;if(mode==='e')return target(near(pt));lastPt=pt;if(!mode||raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!mode||!lastPt||map.isMoving())return;aimed=aim(lastPt);noGhost();if(first&&aimed){ghost=shape(ruler(mode,first,aimed),true);place(ghost)}mark(aimed||first)})}
+function click(pt){if(mode==='e'){const r=near(pt);return r?wipe(r):hint('Здесь нет размера. Нажмите на линию или на число.')}const s=aim(pt);if(!s)return hint('Здесь не за что зацепиться. Щёлкните на здании или на земле.');if(!first){first=s;aimed=null;mark(s);return hint(TEXT[mode][1],true)}
   const r=ruler(mode,first,s);if(r.d<.05)return hint(mode==='h'?'Обе точки на одной высоте. Щёлкните точку выше или ниже.':'Это та же точка. Щёлкните другую.');noGhost();list.push(shape(r));first=aimed=null;mark(null);place(r);fade();bar();hint(r.text[0]==='≈'?'Соседние дома на карте приблизительные, поэтому размер со знаком ≈.':TEXT[mode][0],r.text[0]!=='≈')}
 
 /* ---------- кнопки ---------- */
-const box=$('#meas'),btn=$('#mtools'),bH=$('#mH'),bL=$('#mL'),bC=$('#mC');
-function bar(){bH.setAttribute('aria-pressed',mode==='h');bL.setAttribute('aria-pressed',mode==='l');bC.disabled=!list.length;btn.setAttribute('aria-pressed',!box.hidden);document.body.classList.toggle('tooling',!box.hidden);box.style.bottom=innerHeight-$('#tools').getBoundingClientRect().top+6+'px'}
-function set(m){noGhost();first=aimed=null;mark(null);mode=m;document.body.classList.toggle('measuring',!!m);if(m){ctx.begin();stop();stale=true;hint(TEXT[m][0],true)}else hint('');bar()}
+const box=$('#meas'),btn=$('#mtools'),bH=$('#mH'),bL=$('#mL'),bC=$('#mC'),bE=$('#mE');
+function bar(){bH.setAttribute('aria-pressed',mode==='h');bL.setAttribute('aria-pressed',mode==='l');bE.setAttribute('aria-pressed',mode==='e');bC.disabled=bE.disabled=!list.length;btn.setAttribute('aria-pressed',!box.hidden);document.body.classList.toggle('tooling',!box.hidden);box.style.bottom=innerHeight-$('#tools').getBoundingClientRect().top+6+'px'}
+function set(m){noGhost();first=aimed=null;mark(null);mode=m;target(null);document.body.classList.toggle('measuring',!!m);document.body.classList.toggle('erasing',m==='e');if(m){ctx.begin();stop();stale=true;hint(TEXT[m][0],true)}else hint('');bar()}
 const off=()=>{if(mode)set(null)};
-btn.onclick=()=>{box.hidden=!box.hidden;if(box.hidden){off();ctx.closeAreas()}bar()};bH.onclick=()=>set(mode==='h'?null:'h');bL.onclick=()=>set(mode==='l'?null:'l');
-bC.onclick=()=>{for(const r of list){r.g.remove();r.l.remove()}list=[];bar()};
-map.getCanvas().addEventListener('mouseleave',()=>{lastPt=null;aimed=null;noGhost();mark(first)});
+btn.onclick=()=>{box.hidden=!box.hidden;if(box.hidden){off();ctx.closeAreas()}bar()};bH.onclick=()=>set(mode==='h'?null:'h');bL.onclick=()=>set(mode==='l'?null:'l');bE.onclick=()=>set(mode==='e'?null:'e');
+bC.onclick=()=>{for(const r of list){r.g.remove();r.l.remove()}list=[];if(mode==='e')set(null);else bar()};
+map.getCanvas().addEventListener('mouseleave',()=>{lastPt=null;aimed=null;noGhost();mark(first);if(mode==='e')target(null)});
 addEventListener('keydown',e=>{if(e.key!=='Escape'||!mode)return;e.stopImmediatePropagation();if(first){first=aimed=null;noGhost();mark(null);hint(TEXT[mode][0],true)}else set(null)},true);
 addEventListener('resize',bar);addEventListener('langchange',()=>setTimeout(bar));bar();
-return{get on(){return!!mode},off,click,hover,frame,stale(){stale=true},get list(){return list},aim:pt=>mode&&aim(pt),proj,info:()=>{if(stale||!segs)build();return{edges:segs.s.length/6,boxes:boxes.length}}}};
+return{get on(){return!!mode},off,click,hover,frame,stale(){stale=true},get list(){return list},aim:pt=>mode&&mode!=='e'&&aim(pt),proj,info:()=>{if(stale||!segs)build();return{edges:segs.s.length/6,boxes:boxes.length}}}};
