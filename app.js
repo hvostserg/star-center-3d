@@ -69,10 +69,10 @@ map.on('error',e=>console.warn(e.error?.message||e));
 /* ---------- модели GLB (three.js) ---------- */
 const O=maplibregl.MercatorCoordinate.fromLngLat(HOME.center),US=O.meterInMercatorCoordinateUnits();
 const scene=new THREE.Scene(),cam=new THREE.Camera(),models=new Map();let renderer,mvp=null;
-scene.add(new THREE.HemisphereLight(0xffffff,0x9a9488,2.2));const sun=new THREE.DirectionalLight(0xfff4e0,2.4);sun.position.set(-.6,1,.5);scene.add(sun);
+const hemi=new THREE.HemisphereLight(0xffffff,0x9a9488,2.2);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff4e0,2.4);sun.position.set(-.6,1,.5);scene.add(sun);
 const base=new THREE.Matrix4().makeTranslation(O.x,O.y,0).scale(new THREE.Vector3(US,-US,US)).multiply(new THREE.Matrix4().makeRotationX(Math.PI/2));
 const layer3d={id:'models',type:'custom',renderingMode:'3d',onAdd(m,gl){renderer=new THREE.WebGLRenderer({canvas:m.getCanvas(),context:gl,antialias:true});renderer.autoClear=false},
-  render(gl,a){mvp=a.defaultProjectionData.mainMatrix;cam.projectionMatrix.fromArray(mvp).multiply(base);if(models.size){renderer.resetState();renderer.render(scene,cam)}}};
+  render(gl,a){mvp=a.defaultProjectionData.mainMatrix;cam.projectionMatrix.fromArray(mvp).multiply(base);if(models.size||window.Sun?.on){renderer.resetState();renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);day?.before(renderer,cam);renderer.render(scene,cam)}}};
 const drop=id=>{const g=models.get(id);if(!g)return;scene.remove(g.root);g.root.traverse(n=>{n.geometry?.dispose();[].concat(n.material||[]).forEach(m=>{for(const k in m)m[k]?.isTexture&&m[k].dispose();m.dispose()})});models.delete(id)};
 const placeModel=o=>{const g=models.get(o.id);if(!g||!o.model)return;const p=maplibregl.MercatorCoordinate.fromLngLat([o.lng,o.lat]),k=p.meterInMercatorCoordinateUnits()/US*o.model.scale;
   g.root.position.set((p.x-O.x)/US,o.model.alt,(p.y-O.y)/US);g.root.scale.setScalar(k);g.root.rotation.y=-((o.rot||0)+o.model.rot)*rad;g.root.visible=shown().includes(o)&&areas?.on!==o};
@@ -90,15 +90,15 @@ const sweep=()=>{if(sweepT)return;sweepT=setTimeout(async()=>{sweepT=0;if(walk||
   draw();for(const o of near)try{await ensure(o)}catch(e){console.warn(e);bad.add(o.id);hint(`Модель объекта «${o.name}» не читается.`)}},250)};
 
 /* ---------- отрисовка объектов ---------- */
-let hidKey='',meas=null,areas=null;const centers=CITY.buildings.features.map(f=>[f.id,mid(f.geometry.coordinates[0]),f.geometry.coordinates[0]]);
+let hidKey='',meas=null,areas=null,day=null,hidIds=[],sunCity=false;const showCity=()=>{const a=hidIds;map.setFilter('b',sunCity?['==',['id'],-1]:a.length?['!',['in',['id'],['literal',a]]]:null)};const centers=CITY.buildings.features.map(f=>[f.id,mid(f.geometry.coordinates[0]),f.geometry.coordinates[0]]);
 function draw(live){meas?.stale();const fs=[],rings=[];
   for(const o of shown()){o.parts.forEach((p,i)=>{const r=partRing(o,p);rings.push(r);fs.push({type:'Feature',properties:{id:o.id,i,c:p.color,z:p.z,t:p.z+p.h},geometry:{type:'Polygon',coordinates:[r]}})});
     if(o.model){placeModel(o);const r=modelRing(o);if(r){rings.push(r);fs.push({type:'Feature',properties:{id:o.id,...(models.has(o.id)?{m:1}:{c:'#d9ccb4'}),z:o.model.alt,t:topOf(o)},geometry:{type:'Polygon',coordinates:[r]}})}}}
   for(const o of items)if(o.model)placeModel(o);
   map.getSource('own')?.setData({type:'FeatureCollection',features:fs});
   if(!live){const hid=[];for(const[id,c,r]of centers)for(const q of rings){if(Math.abs(q[0][0]-c[0])>.006||Math.abs(q[0][1]-c[1])>.006)continue;if(inR(c,q)||inR(mid(q),r)){hid.push(id);break}}
-    const k=hid.join();if(k!==hidKey){hidKey=k;map.setFilter('b',hid.length?['!',['in',['id'],['literal',hid]]]:null)}}
-  map.triggerRepaint()}
+    const k=hid.join();if(k!==hidKey){hidKey=k;hidIds=hid;showCity()}}
+  day?.mark();map.triggerRepaint()}
 const pins=new Map();
 function drawPins(){$('#pins').replaceChildren();pins.clear();for(const o of shown()){const c='--c:'+ST[o.status][1],p=el('button',{className:'pin',style:c,textContent:T(o.name),title:o.name,onclick:()=>go(o)}),s=el('i',{className:'stem',style:c});$('#pins').append(s,p);pins.set(o,[p,s])}movePins()}
 // что видно с какого расстояния до здания, в метрах: дальше LABEL только точка, ближе FLAG ещё и флажки
@@ -211,11 +211,17 @@ const prisms=()=>{const c=map.getCenter(),hid=new Set(hidKey.split(',')),out=[],
   CITY.buildings.features.forEach((f,i)=>{const m=centers[i][1];if(Math.abs(m[0]-c.lng)<.005&&Math.abs(m[1]-c.lat)<.004&&!hid.has(String(f.id)))add(f.geometry.coordinates[0],0,f.properties.h,true)});
   for(const o of shown()){for(const p of o.parts)add(partRing(o,p),p.z,p.z+p.h,false)}return out};
 meas=Measure({closeAreas:()=>areas.off(),map,cam,THREE,models,prisms,hint,stop,ratio:p=>new maplibregl.MercatorCoordinate(O.x+p.x*US,O.y+p.z*US).meterInMercatorCoordinateUnits()/US,begin:()=>{areas.off();if(placing)setPlacing(false);newView=null;document.body.classList.remove('placing')}});
+/* ---------- солнце ---------- */
+const KIND={ind:'#b9c6d3',com:'#e3c3b0',pub:'#d9d0b4',tank:'#d5dadd'};
+const sunMap=()=>{day=Sun.outside({map,scene,sun,hemi,models,toScene,renderer:()=>renderer,sel:()=>sel&&[sel.lng,sel.lat],size:()=>Math.max(45,Math.min(130,sizeOf(sel)*.72)),hidden:()=>hidIds.join(),hide:v=>{sunCity=v;showCity()},
+  city:()=>{const hid=new Set(hidIds),out=[];for(const f of CITY.buildings.features){if(hid.has(f.id))continue;const r=f.geometry.coordinates[0];out.push({r:r.map(toScene),z:0,t:f.properties.h*unitAt(r[0]),color:KIND[f.properties.k]||'#f4f1ea'})}return out},
+  own:()=>{const out=[];for(const o of shown())for(const p of o.parts){const r=partRing(o,p),k=unitAt(r[0]);out.push({r:r.map(toScene),z:p.z*k,t:(p.z+p.h)*k})}return out}});
+  Sun.onchange(v=>{$('#mS').setAttribute('aria-pressed',v);if(v)areas.off()});$('#mS').onclick=()=>Sun.toggle()};
 /* ---------- площади этажей ---------- */
 const withPlans=o=>!!window.AREAS?.[o.id]&&!!o.model;
 areas=Areas({map,cam,THREE,scene,models,script,hint,repaint:()=>map.triggerRepaint(),redraw:()=>draw(),ensure:o=>ensure(o),
   pick:()=>{if(sel)return withPlans(sel)?sel:null;const c=map.getCenter(),d=o=>Math.hypot((o.lng-c.lng)*.85,o.lat-c.lat);return shown().filter(withPlans).sort((p,q)=>d(p)-d(q))[0]},
-  begin:o=>{meas.off();stop();if(placing)setPlacing(false);if(editing||sel!==o){editing=false;sel=o;panel();drawList()}},
+  begin:o=>{Sun.off();meas.off();stop();if(placing)setPlacing(false);if(editing||sel!==o){editing=false;sel=o;panel();drawList()}},
   look:(o,bearing,w)=>{const wide=innerWidth>760,s=side(),p=wide&&!bare()?{...s,left:s.left||330,right:s.right||330,top:20,bottom:120}:wide?{left:20,right:340,top:20,bottom:120}:{left:0,right:0,top:280,bottom:120};const room=innerWidth-p.left-p.right;fly({center:[o.lng,o.lat],zoom:Math.min(19.9,Math.log2(40075016.7*Math.cos(o.lat*rad)*Math.max(200,room)*.93/(512*w))),pitch:38,bearing,padding:p,duration:calm?0:1600})}});
 map.on('moveend',()=>meas.stale());
 map.on('render',()=>{movePins();if(mvp){meas.frame();areas.frame()}});
@@ -223,7 +229,7 @@ const zoomCls=()=>{const z=map.getZoom();document.body.classList.toggle('far',z<
 addEventListener('keydown',e=>{if(e.key!=='Escape'||walk)return;if(newView){newView=null;document.body.classList.remove('placing');hint('')}else if(placing)setPlacing(false);else if(orbit||map.isMoving()){stop();map.stop()}else close()});
 
 /* ---------- кнопки ---------- */
-$('#add').onclick=()=>{meas.off();if(!placing)close();setPlacing(!placing)};
+$('#add').onclick=()=>{Sun.off();meas.off();if(!placing)close();setPlacing(!placing)};
 $('#spin').onclick=()=>{flight++;setOrbit(!orbit)};
 $('#top').onclick=()=>{stop();const v=map.getPitch()>5;$('#top').setAttribute('aria-pressed',v);map.easeTo({pitch:v?0:60,duration:800})};
 $('#home').onclick=()=>{close();fly(HOME)};
@@ -255,6 +261,6 @@ $('#fGlb').onchange=async e=>{const f=e.target.files[0],o=sel;e.target.value='';
 async function boot(){refresh();for(const o of items)if(o.model&&!o.model.size)try{await addModel(o)}catch(_){hint(`Модель объекта «${o.name}» не читается.`)}refresh();sweep()}
 map.on('moveend',sweep);
 addEventListener('langchange',()=>{if(!walk&&!entering)pad();drawPins()});
-map.on('load',async()=>{document.querySelector('#load')?.remove();pad();map.addLayer(layer3d,'pick');items=await load();await boot();const h=items.find(o=>o.id===decodeURIComponent(location.hash.slice(1)));if(h)go(h)});
+map.on('load',async()=>{document.querySelector('#load')?.remove();pad();map.addLayer(layer3d,'pick');sunMap();items=await load();await boot();const h=items.find(o=>o.id===decodeURIComponent(location.hash.slice(1)));if(h)go(h)});
 window.__app={areas,meas,pack,writeTo,loading,hitPoint,get walk(){return walk},map,get items(){return items},models};
 })();

@@ -2,12 +2,12 @@
 window.Shot=(()=>{'use strict';const {THREE}=V,v=(x,y,z)=>new THREE.Vector3(x,y,z);
 const VS='varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const quad=(fs,u)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:'varying vec2 q;'+fs,uniforms:u,depthTest:false,depthWrite:false}));m.frustumCulled=false;const s=new THREE.Scene();s.add(m);return{s,u,free(){m.geometry.dispose();m.material.dispose()}}};
-async function take({R,scene,cam,solid,foot,from,hide=[],lamps=[],w=3840,h=2160,passes=160,tiles=true,ang=0,onStep,stopped=()=>false}){
+async function take({R,scene,cam,solid,foot,from,hide=[],lamps=[],keep=null,w=3840,h=2160,passes=160,tiles=true,ang=0,onStep,stopped=()=>false}){
   w=Math.min(w,R.capabilities.maxTextureSize);const F=THREE.FloatType,H=THREE.HalfFloatType,rt=(a,b,type,o={})=>new THREE.WebGLRenderTarget(a,b,{type,depthBuffer:false,...o}),ocam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   const rw=w>>1,rh=h>>1,old={auto:R.shadowMap.autoUpdate,clip:R.clippingPlanes,on:R.shadowMap.enabled,type:R.shadowMap.type},undo=[];
   const T={pass:rt(w,h,H,{depthBuffer:true}),a:rt(w,h,F),b:rt(w,h,F),rp:rt(rw,rh,H,{depthBuffer:true}),ra:rt(rw,rh,F),rb:rt(rw,rh,F),mp:rt(w,h,H,{depthBuffer:true}),ma:rt(w,h,H),mb:rt(w,h,H),tiny:rt(64,36,F),out:rt(w,h,THREE.UnsignedByteType)};
   // свет этого кадра вместо обычного
-  const lit=[];scene.traverse(n=>{if(n.isLight&&n.visible){n.visible=false;undo.push(()=>n.visible=true)}
+  const lit=[];scene.traverse(n=>{if(n.isLight&&n.visible&&n!==keep){n.visible=false;undo.push(()=>n.visible=true)}
     if(n.isMesh){const c=n.castShadow,r=n.receiveShadow,m=[].concat(n.material)[0],see=/glass|^see$/.test(m.name)||m.transparent;n.castShadow=!see&&!hide.includes(n);n.receiveShadow=true;undo.push(()=>{n.castShadow=c;n.receiveShadow=r});if(see)lit.push(n)}});
   for(const n of hide){const o=n.visible;n.visible=false;undo.push(()=>n.visible=o)}
   const mk=(I,color,ang)=>{const l=new THREE.SpotLight(color,I,45,ang,1,2);l.castShadow=true;l.shadow.mapSize.set(1024,1024);l.shadow.camera.near=.06;l.shadow.camera.far=45;l.shadow.bias=-.0015;l.shadow.normalBias=.035;l.shadow.radius=2;scene.add(l,l.target);undo.push(()=>{scene.remove(l,l.target);l.shadow.map?.dispose();l.dispose()});return l};
