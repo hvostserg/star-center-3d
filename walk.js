@@ -68,6 +68,8 @@ function escalators(d){const E=d.esc,{x,z,a}=d.uv,N=Math.ceil((E.v1-E.v0)/E.p)+1
   // стоит ли человек на эскалаторе: высота под ногами и скорость ленты
   const at=(X,Z,foot)=>{const p=X-x,q=Z-z,u=Math.sin(a)*p-Math.cos(a)*q,v=Math.cos(a)*p+Math.sin(a)*q;if(v<E.v0+.1||v>E.v1-.1)return null;const L=E.lanes.find(e=>u>e[0]-.12&&u<e[1]+.12);if(!L)return null;const h=y(v-.1);return Math.abs(h-foot)>.6?null:{h,x:Math.cos(a)*L[2]*E.speed,z:Math.sin(a)*L[2]*E.speed}};
   return{g,move,at}}
+// всё здание сразу, все этажи с мебелью: нужно для разреза
+async function whole(d){const g=new THREE.Group();for(const l of[d,...(d.levels||[])]){const s=(await parse(bytes(l.glb))).scene;s.traverse(n=>{if(n.isMesh&&/glass/.test(n.material.name))n.material.depthWrite=false});g.add(s);if(l.fit?.length){const f=furniture(d,l.fit);g.add(f.I);if(f.G)g.add(f.G)}g.add(signs(d,l.signs))}return g}
 async function enter({o,d,map,buildings,onExit,top,flags=[],onFlag}){
   const cv=conv(o,d),scene=new THREE.Scene();scene.background=new THREE.Color(0xcfe0e8);scene.fog=new THREE.Fog(0xdfe9ec,150,520);
   const src=[d,...(d.levels||[])],[ext,...inn]=await Promise.all([parse(o.model.buf),...src.map(l=>parse(bytes(l.glb)))]),skin=[];
@@ -157,4 +159,4 @@ async function enter({o,d,map,buildings,onExit,top,flags=[],onFlag}){
   requestAnimationFrame(t=>{loop(t);requestAnimationFrame(()=>box.classList.add('on'))});
   return{cam,hop,exit,shoot,lf,startTour,get tour(){return tour},film:on=>{manual=on},advance:(ms,draw=true)=>{quiet=!draw;tick(prev+ms);quiet=false},get level(){return levels.indexOf(lv)},get flying(){return!!fly},get spots(){return lv.spots},levels};
 }
-return{enter,approach}})();
+return{whole,enter,approach}})();
