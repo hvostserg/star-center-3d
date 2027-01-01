@@ -68,7 +68,7 @@ function escalators(d){const E=d.esc,{x,z,a}=d.uv,N=Math.ceil((E.v1-E.v0)/E.p)+1
   // стоит ли человек на эскалаторе: высота под ногами и скорость ленты
   const at=(X,Z,foot)=>{const p=X-x,q=Z-z,u=Math.sin(a)*p-Math.cos(a)*q,v=Math.cos(a)*p+Math.sin(a)*q;if(v<E.v0+.1||v>E.v1-.1)return null;const L=E.lanes.find(e=>u>e[0]-.12&&u<e[1]+.12);if(!L)return null;const h=y(v-.1);return Math.abs(h-foot)>.6?null:{h,x:Math.cos(a)*L[2]*E.speed,z:Math.sin(a)*L[2]*E.speed}};
   return{g,move,at}}
-async function enter({o,d,map,buildings,onExit,top}){
+async function enter({o,d,map,buildings,onExit,top,flags=[],onFlag}){
   const cv=conv(o,d),scene=new THREE.Scene();scene.background=new THREE.Color(0xcfe0e8);scene.fog=new THREE.Fog(0xdfe9ec,150,520);
   const src=[d,...(d.levels||[])],[ext,...inn]=await Promise.all([parse(o.model.buf),...src.map(l=>parse(bytes(l.glb)))]),skin=[];
   ext.scene.traverse(n=>{if(!n.isMesh)return;const m=n.material;m.polygonOffset=true;m.polygonOffsetFactor=m.polygonOffsetUnits=2;skin.push([m,[new THREE.Plane(new THREE.Vector3(0,1,0),/^p\d/.test(m.name)?-5.9:-6.9)]])});scene.add(ext.scene);if(d.lifts&&window.Lifts)Lifts.strip(ext.scene,d.lifts,d,3,true);
@@ -130,6 +130,11 @@ async function enter({o,d,map,buildings,onExit,top}){
   const free=(x,z)=>{const l=Math.hypot(x,z);if(!l)return true;for(const h of[.9,EYE]){floorRay.set(v(cam.position.x,cam.position.y-EYE+h,cam.position.z),v(x/l,0,z/l));floorRay.far=l+.4;if(floorRay.intersectObjects(lv.solid,false).length)return false}
     const f=floor(cam.position.x+x,cam.position.z+z,cam.position.y);return f!=null&&Math.abs(f-(cam.position.y-EYE))<.7};
   const step=(x,z)=>{let ok=false;if(free(x,z)){cam.position.x+=x;cam.position.z+=z;ok=true}else{if(Math.abs(x)>1e-4&&free(x,0)){cam.position.x+=x;ok=true}if(Math.abs(z)>1e-4&&free(0,z)){cam.position.z+=z;ok=true}}return ok};
+  // флажки: стоят там, откуда снят рендер
+  const fbox=el('div',{id:'walkflags'}),marks=flags.map(f=>{const b=el('button',{className:'flag',textContent:f.n,title:'Открыть рендер',onclick:()=>{if(fly||busy||tour)return;hop({p:f.at,t:f.to});setTimeout(()=>!dead&&onFlag(f),620)}});b.style.visibility='hidden';fbox.append(b);return{f,b,p:null,see:false}});box.append(fbox);let seeT=0;
+  const showFlags=t=>{const chk=t-seeT>250;if(chk)seeT=t;for(const m of marks){const here=m.f.floor===levels.indexOf(lv)&&!fly&&!busy&&!tour;if(here&&!m.p)m.p=v(m.f.at[0],(floor(...m.f.at,lv.from)??lv.from-3)+1.9,m.f.at[1]);
+    if(here&&chk){const a=m.p.clone().sub(cam.position),n=a.length();m.see=n>2.2&&n<45;if(m.see){floorRay.set(cam.position,a.divideScalar(n));floorRay.far=n-.3;m.see=!floorRay.intersectObjects(lv.solid,false).some(h=>!/glass/.test(h.object.material.name))}}
+    const q=here&&m.see&&m.p.clone().project(cam),on=q&&q.z<1&&Math.abs(q.x)<1&&Math.abs(q.y)<1;m.b.style.visibility=on?'':'hidden';if(on)m.b.style.transform=`translate(${(q.x+1)/2*innerWidth}px,${(1-q.y)/2*innerHeight}px) translate(0,-100%)`}};
   // автопрогулка по этажам
   let tour=null,manual=false,quiet=false;const capEl=el('div',{id:'walkcap'}),stopB=el('button',{id:'walkstop',textContent:'Остановить прогулку',onclick:()=>endTour()});box.append(capEl,stopB);
   const endTour=()=>{if(!tour)return;tour=null;box.classList.remove('tour');veil.style.cssText='';turn=null;lkey='';buttons()};
@@ -146,7 +151,7 @@ async function enter({o,d,map,buildings,onExit,top}){
       const ride=!car&&levels.indexOf(lv)<2&&esc?.at(cam.position.x,cam.position.z,cam.position.y-EYE);if(ride)step(ride.x*dt,ride.z*dt);
       const y=car?null:ride?ride.h:floor(cam.position.x,cam.position.z,cam.position.y);if(y!=null)cam.position.y+=(y+EYE-cam.position.y)*Math.min(1,dt*9);
       const on=levels.indexOf(lv),foot=cam.position.y-EYE;if(!car&&levels[1]&&(on===0&&foot>4.5||on===1&&foot<3)){put(1-on);buttons()}cam.rotation.set(pit,yaw,0,'YXZ')}
-    if(!quiet)R.render(scene,cam)};
+    if(!quiet)R.render(scene,cam);if(marks.length)showFlags(t)};
   const loop=t=>{if(dead)return;if(!manual)tick(t);requestAnimationFrame(loop)};
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)fly=performance.now()-7000;
   requestAnimationFrame(t=>{loop(t);requestAnimationFrame(()=>box.classList.add('on'))});
