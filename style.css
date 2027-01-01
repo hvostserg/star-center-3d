@@ -82,8 +82,8 @@ body.many #list{max-height:38vh;overflow:auto}.pin.mini{width:14px;height:14px;p
 #logo{width:40px;height:40px;flex:none;margin-top:1px}#side header>div:nth-child(2){flex:1;min-width:0}
 @media(max-width:760px){body.view #side:has(#lang [aria-expanded=true]){overflow:visible}}
 /* линейки */
-#rulers,#rulerlabels{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;direction:ltr}#rulers path{fill:none;stroke-linecap:round}#rulers .halo{stroke:#fff;stroke-width:6}#rulers .line{stroke:currentColor;stroke-width:2.5}#rulers .dash{stroke:currentColor;stroke-width:1.5;stroke-dasharray:4 5;opacity:.8}#rulers .behind{opacity:.3}
-#rulerdot{stroke:#17242d;stroke-width:2.5}#rulerdot.corner{fill:#ffc23c!important}#rulerdot.edge{fill:#fff!important}
+.rulers,.rulerlabels{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;direction:ltr}.rulers path{fill:none;stroke-linecap:round}.rulers .halo{stroke:#fff;stroke-width:6}.rulers .line{stroke:currentColor;stroke-width:2.5}.rulers .dash{stroke:currentColor;stroke-width:1.5;stroke-dasharray:4 5;opacity:.8}.rulers .behind{opacity:.3}
+.rulers .rulerdot{stroke:#17242d;stroke-width:2.5}.rulerdot.corner{fill:#ffc23c!important}.rulerdot.edge{fill:#fff!important}
 .rl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:2px;padding:3px 9px;border-radius:7px;color:#fff;font-weight:600;font-size:14px;white-space:nowrap;box-shadow:0 2px 8px #0005}.rl.behind{opacity:.45}.rl button{pointer-events:auto;border:0;background:none;color:#fff;padding:0 0 0 6px;font-size:17px;line-height:1}
 #meas{position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:var(--bg);border-radius:11px;box-shadow:0 4px 18px #17242d33;z-index:4;width:max-content;max-width:calc(100vw - 16px)}#tools{z-index:4}#mtools,#mS{display:flex;align-items:center;gap:6px;font-weight:600}#meas button{white-space:nowrap}#meas button:disabled{opacity:.45;cursor:default}
 body.measuring .maplibregl-canvas{cursor:crosshair}body.measuring #flags{display:none}body.measuring #pins{opacity:.25}body.measuring .pin{pointer-events:none}
@@ -116,7 +116,7 @@ body.planning #panel,body.planning #flags,body.planning #pins,body.planning #rul
 @media(min-width:761px){#panel{gap:9px}#panel p{line-height:1.38;letter-spacing:-.012em}.floors>*{padding:5px 9px}}
 /* ластик */
 #mE{display:flex;align-items:center;gap:6px}body.erasing .maplibregl-canvas{cursor:pointer}body.erasing .rl{pointer-events:auto;cursor:pointer}
-#rulers .kill .line{stroke:#e02020;stroke-width:5}.rl.kill{background:#e02020!important;text-decoration:line-through;opacity:1}
+.rulers .kill .line{stroke:#e02020;stroke-width:5}.rl.kill{background:#e02020!important;text-decoration:line-through;opacity:1}
 @media(max-width:760px){#meas{flex-wrap:wrap;justify-content:center;width:calc(100vw - 16px)}#meas button{flex:1 1 auto;justify-content:center}}
 /* солнце */
 #sunbox{position:fixed;left:50%;transform:translateX(-50%);z-index:11;width:min(500px,calc(100vw - 16px));padding:10px 14px;display:grid;gap:7px}body.indoors #sunbox{top:12px}body:not(.indoors) #sunbox{z-index:4}
@@ -133,3 +133,9 @@ body.sunny #walktip,#walk.tour~#sunbox,#walk.busy~#sunbox{display:none}
 #cuthands{position:fixed;inset:0;z-index:3;pointer-events:none}#cuthands[hidden]{display:none}.cuth{position:absolute;left:0;top:0;width:52px;height:52px;padding:4px;border:0;background:none;pointer-events:auto;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 4px #0007)}.cuth:active{cursor:grabbing}.cuth svg{display:block;fill:#d3202a;stroke:#fff;stroke-width:2;stroke-linejoin:round}.cuth svg path[fill=none]{stroke:#d3202a}.cuth:focus-visible{outline:3px solid #2b6a96;border-radius:50%}
 body.cutting #sunbox,body.cutting #flags,body.cutting #pins{display:none}
 @media(max-width:760px){body.cutting #panel,body.cutting #side{display:none!important}#cutbox{padding:8px;gap:4px}#cutbox .row{gap:4px}#cutbox .row button:not(.x){font-size:12px;padding:7px 3px}#cutbox .sl{grid-template-columns:54px 1fr 50px;font-size:13px}}
+/* инструменты внутри здания */
+#walkbar .toolb,#walkbar .sunb,#walkbar .era{display:flex;align-items:center;gap:6px}#walkbar .wtools[hidden]{display:none}#walkbar button:disabled{opacity:.45;cursor:default}
+body.indoors #hint{z-index:12;pointer-events:none}body.indoors.sunny #hint{top:198px}
+#walk.measuring canvas{cursor:crosshair}#walk.erasing canvas{cursor:pointer}#walk.erasing .rl{pointer-events:auto;cursor:pointer}#walk.measuring :is(#walktip,#walkflags),#walk.tour :is(.rulers,.rulerlabels),#walk .behind{display:none}
+#walk.tooling #walklift{bottom:172px}@media(pointer:coarse){#walk.tooling.walk #walkpad{bottom:240px}}
+@media(max-width:760px){#walkbar .toolb,#walkbar .sunb{order:-1}#walkbar .primary{order:-2}#walkbar>.wtools{flex-wrap:wrap}#walkbar .wtools button{flex:1 1 auto;justify-content:center}#walk.tooling #walklift{bottom:calc(222px + env(safe-area-inset-bottom))}#walk.tooling.walk #walkpad{bottom:290px}}
