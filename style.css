@@ -1,8 +1,8 @@
-:root{--ink:#17242d;--mut:#5b6b76;--line:#d5dde1;--bg:#fbfcfc;--acc:#0b5f7a;--built:#168a5b;--building:#e07b12;--planned:#3c68d8}
+:root{--ink:#17242d;--mut:#5b6b76;--line:#d5dde1;--bg:#fbfcfc;--acc:#2b6a96;--built:#168a5b;--building:#e07b12;--planned:#3c68d8}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);overflow:hidden;background:#a9c6d3}
 #map{position:fixed;inset:0}#pins{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-button,input,select,textarea{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;font-weight:400;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 11px}
 button:hover{border-color:var(--acc)}button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}button.danger{color:#b3261e}
@@ -95,3 +95,22 @@ body.planning #panel,body.planning #flags,body.planning #pins,body.planning #rul
 @media(max-width:760px){body.planning #side{display:none!important}#areas,[dir=rtl] #areas{left:12px;right:12px;width:auto;padding:12px;gap:8px;max-height:44vh}#areas h2{font-size:16px}#areas ul{gap:4px}#areas p{display:none}#areas .sum{padding-top:7px;gap:2px 9px}.atag{padding:3px 8px}.atag b{font-size:12px}.atag span{font-size:13px}#meas{overflow-x:auto;scrollbar-width:none}#meas button{flex:none}}
 @media(max-height:480px){#areas{max-height:calc(100vh - 24px)}}
 .atag span,.atag b,.rl span{unicode-bidi:plaintext}
+/* стекло: прозрачные панели и объёмные кнопки */
+#tools,#meas,#walkbar,#walktip,#walklift,#side,#panel,#areas{-webkit-backdrop-filter:blur(8px) saturate(1.4);backdrop-filter:blur(8px) saturate(1.4);border:1px solid #ffffffb3;box-shadow:0 8px 26px #17242d38,inset 0 1px 0 #ffffffd9}
+#tools,#meas,#walkbar,#walklift{background:linear-gradient(#ffffff3d,#ffffff26);border-radius:15px;padding:6px;gap:6px}
+#side,#panel,#areas,#walktip{background:linear-gradient(#ffffff3d,#ffffff26);border-radius:15px;--ink:#0b151b;--mut:#0b151b;--line:#17242d59;color:var(--ink);font-weight:500;text-shadow:0 0 2px #fff,0 0 5px #ffffffe6,0 0 10px #ffffffb3}
+:is(#side,#panel,#areas) button{text-shadow:none}
+#walklift{color:var(--ink);font-weight:600}
+:is(#tools,#meas,#walkbar,#walklift,#side,#panel,#areas) button:not(.x){color:#0d1a22;border-radius:9px;border:1px solid #fff;background:linear-gradient(#ffffffe6,#ffffffbf 48%,#ffffffa8 52%,#ffffffd6);box-shadow:0 0 0 1px #17242d2e,0 2px 5px #17242d2e,inset 0 1px 1px #fff,inset 0 -2px 3px #17242d1f;transition:background .15s,box-shadow .15s}
+:is(#tools,#meas,#walkbar,#walklift) button:not(.x){font-weight:600}
+:is(#tools,#meas,#walkbar,#walklift,#side,#panel,#areas) button:not(.x):not(:disabled):hover{background:#fff}
+:is(#tools,#meas,#walkbar,#walklift,#side,#panel,#areas) button:not(.x):not(:disabled):active{box-shadow:0 0 0 1px #17242d47,inset 0 2px 5px #17242d4d}
+#panel button.danger:not(.x){color:#b3261e}
+#list button.on:not(.x){background:linear-gradient(#dcebf7f2,#c3dcefe6);box-shadow:0 0 0 1px #3d7fad,0 2px 5px #17242d2e,inset 0 1px 1px #fff}
+:is(#tools,#meas,#walkbar,#walklift,#side,#panel,#areas) :is(button[aria-pressed=true],button.primary):not(.x):not(:disabled){color:#fff;border-color:#cfe6f5;background:linear-gradient(#5b9dc8f0,#3d7fadf0 48%,#3677a5f0 52%,#4b8ebaf0);box-shadow:0 0 0 1px #2f6790,0 3px 10px #3d7fad59,inset 0 1px 1px #ffffffb3,inset 0 -2px 4px #1c476859;text-shadow:0 1px 1px #1c476899}
+:is(#side,#panel) :is(input:not([type=range]):not([type=color]):not([type=checkbox]),select,textarea){background:#ffffffbf;border-color:#17242d38;border-radius:9px;box-shadow:inset 0 1px 3px #17242d1f}
+#lang>div{border-radius:13px}
+@media(min-width:761px){#tools{gap:4px;padding:5px}#tools button{padding:7px 8px}}
+@media(prefers-reduced-transparency:reduce){#tools,#meas,#walkbar,#walktip,#walklift,#side,#panel,#areas{background:var(--bg)}}
+#side,#panel,#areas,.views,#list{scrollbar-width:thin;scrollbar-color:#17242d4d transparent}
+@media(min-width:761px){#panel{gap:9px}#panel p{line-height:1.38;letter-spacing:-.012em}.floors>*{padding:5px 9px}}
