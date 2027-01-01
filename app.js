@@ -144,7 +144,7 @@ const loadWalk=()=>{walkReady??=(async()=>{for(const u of WALK)await script(u)})
 async function goIn(o,top,view){if(entering||walk)return;meas.off();areas.off();cut.off();entering=true;try{hint('Открываю этаж…',true);const[,,buf]=await Promise.all([loadWalk(),window.INSIDE_DATA?.[o.id]||script(o.inside),bytesOf(o),ensure(o)]);hint('');const d=INSIDE_DATA[o.id],f=flight+1;
   await new Promise(ok=>{fly({...Walk.approach(o,d,top),padding:{left:0,right:0,top:0,bottom:0}});map.once('moveend',ok)});if(flight!==f)return;
   const ins=(o.views||[]).filter(v=>v.at);
-  walk=await Walk.enter({o:{...o,model:{...o.model,buf}},d,top,map,buildings:CITY.buildings.features,flags:ins,onFlag:v=>Views.open({list:ins,i:ins.indexOf(v),title:o.name}),onExit:()=>{walk=null;go(o)}});
+  walk=await Walk.enter({o:{...o,model:{...o.model,buf}},d,top,map,buildings:CITY.buildings.features,flags:ins,hint,onFlag:v=>Views.open({list:ins,i:ins.indexOf(v),title:o.name}),onExit:()=>{walk=null;go(o)}});
   if(view){const w=walk,t=setInterval(()=>{if(walk!==w)return clearInterval(t);if(!w.flying){clearInterval(t);w.hop({p:view.at,t:view.to},view.floor)}},150)}}catch(e){console.warn(e);hint('Не удалось открыть этаж. Проверьте, что папка data на месте.')}finally{entering=false}}
 
 /* ---------- панель ---------- */
