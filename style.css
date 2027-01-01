@@ -81,3 +81,10 @@ body.many #list{max-height:38vh;overflow:auto}.pin.mini{width:14px;height:14px;p
 [dir=rtl] #walk.tour #walkcap{left:auto;right:32px}[dir=rtl] #walk.tour #walkstop{right:auto;left:24px}[dir=rtl] #view .cap{left:auto;right:24px}[dir=rtl] #view .ctl{right:auto;left:24px}[dir=rtl] #view .x{right:auto;left:20px}}
 #logo{width:40px;height:40px;flex:none;margin-top:1px}#side header>div:nth-child(2){flex:1;min-width:0}
 @media(max-width:760px){body.view #side:has(#lang [aria-expanded=true]){overflow:visible}}
+/* линейки */
+#rulers,#rulerlabels{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;direction:ltr}#rulers path{fill:none;stroke-linecap:round}#rulers .halo{stroke:#fff;stroke-width:6}#rulers .line{stroke:currentColor;stroke-width:2.5}#rulers .dash{stroke:currentColor;stroke-width:1.5;stroke-dasharray:4 5;opacity:.8}#rulers .behind{opacity:.3}
+#rulerdot{stroke:#17242d;stroke-width:2.5}#rulerdot.corner{fill:#ffc23c!important}#rulerdot.edge{fill:#fff!important}
+.rl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:2px;padding:3px 9px;border-radius:7px;color:#fff;font-weight:600;font-size:14px;white-space:nowrap;box-shadow:0 2px 8px #0005}.rl.behind{opacity:.45}.rl button{pointer-events:auto;border:0;background:none;color:#fff;padding:0 0 0 6px;font-size:17px;line-height:1}
+#meas{position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:var(--bg);border-radius:11px;box-shadow:0 4px 18px #17242d33;z-index:2;width:max-content;max-width:calc(100vw - 16px)}#meas button{white-space:nowrap}#meas button:disabled{opacity:.45;cursor:default}
+body.measuring .maplibregl-canvas{cursor:crosshair}body.measuring #flags{display:none}body.measuring #pins{opacity:.25}body.measuring .pin{pointer-events:none}
+@media(max-width:760px){body.measuring #panel,body.measuring #side{display:none!important}#meas button{padding:8px 9px;font-size:13px}}

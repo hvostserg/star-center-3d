@@ -90,8 +90,8 @@ const sweep=()=>{if(sweepT)return;sweepT=setTimeout(async()=>{sweepT=0;if(walk||
   draw();for(const o of near)try{await ensure(o)}catch(e){console.warn(e);bad.add(o.id);hint(`Модель объекта «${o.name}» не читается.`)}},250)};
 
 /* ---------- отрисовка объектов ---------- */
-let hidKey='';const centers=CITY.buildings.features.map(f=>[f.id,mid(f.geometry.coordinates[0]),f.geometry.coordinates[0]]);
-function draw(live){const fs=[],rings=[];
+let hidKey='',meas=null;const centers=CITY.buildings.features.map(f=>[f.id,mid(f.geometry.coordinates[0]),f.geometry.coordinates[0]]);
+function draw(live){meas?.stale();const fs=[],rings=[];
   for(const o of shown()){o.parts.forEach((p,i)=>{const r=partRing(o,p);rings.push(r);fs.push({type:'Feature',properties:{id:o.id,i,c:p.color,z:p.z,t:p.z+p.h},geometry:{type:'Polygon',coordinates:[r]}})});
     if(o.model){placeModel(o);const r=modelRing(o);if(r){rings.push(r);fs.push({type:'Feature',properties:{id:o.id,...(models.has(o.id)?{m:1}:{c:'#d9ccb4'}),z:o.model.alt,t:topOf(o)},geometry:{type:'Polygon',coordinates:[r]}})}}}
   for(const o of items)if(o.model)placeModel(o);
@@ -118,7 +118,7 @@ function movePins(){if(!mvp)return;const W=innerWidth,H=innerHeight,mpp=40075016
 const flags=new Map();
 function drawFlags(o=flagOf){flagOf=o;flags.clear();$('#flags').replaceChildren();for(const v of o?.views||[]){if(!v.p)continue;const b=el('button',{className:'flag',textContent:v.n,title:'Открыть рендер',onclick:()=>openView(o,v)});$('#flags').append(b);flags.set(v,b)}movePins()}
 const flyView=v=>new Promise(ok=>{if(!v.cam)return ok();fly({...v.cam,duration:calm?0:2200,padding:{left:0,right:0,top:0,bottom:0}});const t=setTimeout(ok,2800);map.once('moveend',()=>{clearTimeout(t);ok()})});
-const openView=(o,v,play)=>{setOrbit(false);Views.open({list:o.views,i:o.views.indexOf(v),title:o.name,play,fly:flyView,inside:o.inside&&o.model?v=>goIn(o,v.floor,v):null})};
+const openView=(o,v,play)=>{meas.off();setOrbit(false);Views.open({list:o.views,i:o.views.indexOf(v),title:o.name,play,fly:flyView,inside:o.inside&&o.model?v=>goIn(o,v.floor,v):null})};
 function drawList(){const n=k=>items.filter(o=>o.status===k).length;$('#count').textContent=items.length?`Объектов: ${items.length}`:'Объектов пока нет';document.body.classList.toggle('many',items.length>12);$('#lq').hidden=items.length<9;const lq=$('#lq').hidden?'':$('#lq').value.trim().toLowerCase();
   $('#filters').replaceChildren(...[['all','Все'],...Object.entries(ST).map(([k,v])=>[k,`${v[0]} ${n(k)}`])].map(([k,t])=>el('button',{type:'button',textContent:t,'aria-pressed':filter===k,onclick:()=>{filter=k;refresh()}})));
   $('#list').replaceChildren(...shown().filter(o=>!lq||(o.name+' '+T(o.name)+' '+(o.desc||'')).toLowerCase().includes(lq)).map(o=>el('li',{},el('button',{className:o===sel?'on':'',onclick:()=>go(o)},el('span',{className:'dot',style:'--c:'+ST[o.status][1]}),el('span',{textContent:o.name})))))}
@@ -140,7 +140,7 @@ const close=()=>{sel=null;editing=false;panel();drawList()};
 // прогулка и её данные загружаются только при входе
 const WALK=['data/logos.js','shot.js','lift.js','guide.js','tour.js','walk.js'];let entering=false,walk=null,walkReady=null;
 const script=u=>new Promise((ok,no)=>{const e=el('script',{src:u+(window.VER?'?v='+VER:'')});e.onload=()=>{e.remove();ok()};e.onerror=()=>{e.remove();no(Error(u))};document.head.append(e)});
-async function goIn(o,top,view){if(entering||walk)return;entering=true;try{hint('Открываю этаж…',true);walkReady??=(async()=>{for(const u of WALK)await script(u)})();walkReady.catch(()=>walkReady=null);const[,,buf]=await Promise.all([walkReady,window.INSIDE_DATA?.[o.id]||script(o.inside),bytesOf(o),ensure(o)]);hint('');const d=INSIDE_DATA[o.id],f=flight+1;
+async function goIn(o,top,view){if(entering||walk)return;meas.off();entering=true;try{hint('Открываю этаж…',true);walkReady??=(async()=>{for(const u of WALK)await script(u)})();walkReady.catch(()=>walkReady=null);const[,,buf]=await Promise.all([walkReady,window.INSIDE_DATA?.[o.id]||script(o.inside),bytesOf(o),ensure(o)]);hint('');const d=INSIDE_DATA[o.id],f=flight+1;
   await new Promise(ok=>{fly({...Walk.approach(o,d,top),padding:{left:0,right:0,top:0,bottom:0}});map.once('moveend',ok)});if(flight!==f)return;
   const ins=(o.views||[]).filter(v=>v.at);
   walk=await Walk.enter({o:{...o,model:{...o.model,buf}},d,top,map,buildings:CITY.buildings.features,flags:ins,onFlag:v=>Views.open({list:ins,i:ins.indexOf(v),title:o.name}),onExit:()=>{walk=null;go(o)}});
@@ -192,24 +192,32 @@ const setPlacing=v=>{placing=v;document.body.classList.toggle('placing',v);$('#a
 
 /* ---------- мышь ---------- */
 const own=pt=>map.queryRenderedFeatures(pt,{layers:['own','pick']})[0];
-map.on('click',e=>{if(newView){const[o,v]=newView;newView=null;document.body.classList.remove('placing');hint('');const p=sel===o&&hitPoint(o,e.point);if(!p)return hint('Здесь флажок не поставить. Добавьте рендер ещё раз.');v.p=p;v.cam=camNow();(o.views??=[]).push(v);panel();save();hint('Флажок стоит. Ракурс карты запомнен, его можно поменять кнопкой «Ракурс».');return}
+map.on('click',e=>{if(meas.on)return meas.click(e.point);if(newView){const[o,v]=newView;newView=null;document.body.classList.remove('placing');hint('');const p=sel===o&&hitPoint(o,e.point);if(!p)return hint('Здесь флажок не поставить. Добавьте рендер ещё раз.');v.p=p;v.cam=camNow();(o.views??=[]).push(v);panel();save();hint('Флажок стоит. Ракурс карты запомнен, его можно поменять кнопкой «Ракурс».');return}
   if(placing){setPlacing(false);const f=map.queryRenderedFeatures(e.point,{layers:['b']})[0],b=f&&CITY.buildings.features.find(x=>x.id===f.id);stop();
     if(b){const r=b.geometry.coordinates[0],[lng,lat]=mid(r);create({id:uid(),name:b.properties.n||b.properties.a||'Новый объект',status:'built',lng,lat,rot:0,desc:'',parts:[{x:0,y:0,z:0,h:b.properties.h,rot:0,color:ST.built[1],poly:r.slice(0,-1).map(c=>[(c[0]-lng)*mLng(lat),(c[1]-lat)*mLat])}]});if(b.properties.e)hint('Высота этого здания оценочная. Поправьте её на панели.')}
     else create({id:uid(),name:'Новый объект',status:'building',lng:e.lngLat.lng,lat:e.lngLat.lat,rot:0,desc:'',parts:[{x:0,y:0,w:40,d:25,z:0,h:12,rot:0,color:ST.building[1]}]});return}
   const f=own(e.point);if(!f)return;const o=items.find(q=>q.id===f.properties.id);if(!o)return;if(editing&&o===sel){if(f.properties.i!=null){cube=f.properties.i;panel()}return}showCard();go(o)});
 let drag=null;
-const start=e=>{if(!editing||!sel||placing||e.originalEvent.button>0||(e.points&&e.points.length>1))return;const f=own(e.point);if(!f||f.properties.id!==sel.id)return;e.preventDefault();if(f.properties.i!=null&&moveMode==='cube'&&cube!==f.properties.i){cube=f.properties.i;panel()}
+const start=e=>{if(meas.on||!editing||!sel||placing||e.originalEvent.button>0||(e.points&&e.points.length>1))return;const f=own(e.point);if(!f||f.properties.id!==sel.id)return;e.preventDefault();if(f.properties.i!=null&&moveMode==='cube'&&cube!==f.properties.i){cube=f.properties.i;panel()}
   const p=moveMode==='cube'&&sel.parts[cube];drag={ll:e.lngLat,p,x:p?p.x:sel.lng,y:p?p.y:sel.lat,moved:false}};
-const move=e=>{if(!drag){if(!e.points)map.getCanvas().style.cursor=!placing&&own(e.point)?(editing?'move':'pointer'):'';return}
+const move=e=>{if(meas.on){map.getCanvas().style.cursor='';if(!e.points)meas.hover(e.point);return}if(!drag){if(!e.points)map.getCanvas().style.cursor=!placing&&own(e.point)?(editing?'move':'pointer'):'';return}
   drag.moved=true;const dx=e.lngLat.lng-drag.ll.lng,dy=e.lngLat.lat-drag.ll.lat;if(drag.p){const[a,b]=rot(dx*mLng(sel.lat),dy*mLat,-(sel.rot||0));drag.p.x=drag.x+a;drag.p.y=drag.y+b}else{sel.lng=drag.x+dx;sel.lat=drag.y+dy;delete sel.cam}refresh(true)};
 const end=()=>{if(drag?.moved){refresh();save()}drag=null};
 map.on('mousedown',start);map.on('touchstart',start);map.on('mousemove',move);map.on('touchmove',move);addEventListener('mouseup',end);addEventListener('touchend',end);
-map.on('render',movePins);
+/* ---------- линейки ---------- */
+// соседние дома и кубики рядом с центром экрана: контур в координатах сцены, низ и верх
+const toScene=c=>{const m=maplibregl.MercatorCoordinate.fromLngLat(c);return[(m.x-O.x)/US,(m.y-O.y)/US]},unitAt=c=>maplibregl.MercatorCoordinate.fromLngLat(c).meterInMercatorCoordinateUnits()/US;
+const prisms=()=>{const c=map.getCenter(),hid=new Set(hidKey.split(',')),out=[],add=(r,z,t,city)=>{const k=unitAt(r[0]);out.push({r:r.map(toScene),z:z*k,t:t*k,city})};
+  CITY.buildings.features.forEach((f,i)=>{const m=centers[i][1];if(Math.abs(m[0]-c.lng)<.005&&Math.abs(m[1]-c.lat)<.004&&!hid.has(String(f.id)))add(f.geometry.coordinates[0],0,f.properties.h,true)});
+  for(const o of shown()){for(const p of o.parts)add(partRing(o,p),p.z,p.z+p.h,false)}return out};
+meas=Measure({map,cam,THREE,models,prisms,hint,stop,ratio:p=>new maplibregl.MercatorCoordinate(O.x+p.x*US,O.y+p.z*US).meterInMercatorCoordinateUnits()/US,begin:()=>{if(placing)setPlacing(false);newView=null;document.body.classList.remove('placing')}});
+map.on('moveend',()=>meas.stale());
+map.on('render',()=>{movePins();if(mvp)meas.frame()});
 const zoomCls=()=>{const z=map.getZoom();document.body.classList.toggle('far',z<13);document.body.classList.toggle('near',z>16.2)};map.on('zoom',zoomCls);zoomCls();
 addEventListener('keydown',e=>{if(e.key!=='Escape'||walk)return;if(newView){newView=null;document.body.classList.remove('placing');hint('')}else if(placing)setPlacing(false);else if(orbit||map.isMoving()){stop();map.stop()}else close()});
 
 /* ---------- кнопки ---------- */
-$('#add').onclick=()=>{if(!placing)close();setPlacing(!placing)};
+$('#add').onclick=()=>{meas.off();if(!placing)close();setPlacing(!placing)};
 $('#spin').onclick=()=>{flight++;setOrbit(!orbit)};
 $('#top').onclick=()=>{stop();const v=map.getPitch()>5;$('#top').setAttribute('aria-pressed',v);map.easeTo({pitch:v?0:60,duration:800})};
 $('#home').onclick=()=>{close();fly(HOME)};
@@ -234,7 +242,7 @@ $('#export').onclick=async()=>{if(window.showDirectoryPicker){let root;try{root=
       try{hint('Сохраняю…',true);const f=await pack();await writeTo(root,f);return hint('Сохранено в папку карты. Каждый объект лежит отдельно в папке objects.')}catch(e){console.warn(e);return hint('Не удалось записать в папку. Проверьте, что диск подключён и не защищён от записи.')}}}
   const out=[];for(const o of items)out.push(o.model?.buf?{...o,model:{...o.model,buf:await b64(o.model.buf)}}:o);const u=URL.createObjectURL(new Blob(['window.PROJECTS='+JSON.stringify({savedAt:Date.now(),items:out})+';'],{type:'text/javascript'}));el('a',{href:u,download:'projects.js'}).click();setTimeout(()=>URL.revokeObjectURL(u),5000);hint('Файл projects.js скачан. Положите его в папку data вместо старого.')};
 $('#lq').oninput=()=>drawList();
-$('#fImg').onchange=async e=>{const f=e.target.files[0],o=sel;e.target.value='';if(!f||!o)return;try{hint('Готовлю картинку…',true);const v={id:uid(),n:f.name.replace(/\.\w+$/,'').slice(0,40)||'Рендер',img:await shrink(f,2400,.86),th:await shrink(f,420,.8)};stop();newView=[o,v];document.body.classList.add('placing');hint('Поверните карту, как на рендере, и щёлкните на здании или рядом: там встанет флажок. Esc отменяет.',true)}catch(x){console.warn(x);hint('Не удалось прочитать картинку. Подойдут JPG, PNG и WebP.')}};
+$('#fImg').onchange=async e=>{const f=e.target.files[0],o=sel;e.target.value='';if(!f||!o)return;meas.off();try{hint('Готовлю картинку…',true);const v={id:uid(),n:f.name.replace(/\.\w+$/,'').slice(0,40)||'Рендер',img:await shrink(f,2400,.86),th:await shrink(f,420,.8)};stop();newView=[o,v];document.body.classList.add('placing');hint('Поверните карту, как на рендере, и щёлкните на здании или рядом: там встанет флажок. Esc отменяет.',true)}catch(x){console.warn(x);hint('Не удалось прочитать картинку. Подойдут JPG, PNG и WebP.')}};
 $('#import').onclick=()=>$('#fProj').click();
 $('#fProj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const t=await f.text(),d=JSON.parse(t.replace(/^\s*window\.PROJECTS\s*=\s*/,'').replace(/;\s*$/,''));if(!valid(d.items))throw 0;if(items.length&&!confirm(`Заменить текущие объекты (${items.length}) объектами из файла (${d.items.length})?`))return;items.forEach(o=>drop(o.id));bad.clear();items=unpack(d.items);close();await boot();save()}catch(_){hint('Это не файл объектов этой карты.')}};
 $('#fGlb').onchange=async e=>{const f=e.target.files[0],o=sel;e.target.value='';if(!f||!o)return;const old=o.model;hint('Загружаю модель…',true);try{o.model={name:f.name,buf:await f.arrayBuffer(),scale:1,rot:0,alt:0};bad.delete(o.id);await addModel(o);used.set(o.id,performance.now());if(!old&&o.parts.length===1){o.parts=[];cube=0}refresh();if(sel===o)panel();save();hint(f.size>15e6?`Модель весит ${Math.round(f.size/1e6)} МБ. Карта будет тяжёлой, лучше упростить до 5 МБ.`:'Модель загружена.')}catch(x){console.warn(x);if(old)o.model=old;else delete o.model;hint('Не удалось прочитать модель. Нужен файл GLB без сжатия Draco.')}};
@@ -242,5 +250,5 @@ async function boot(){refresh();for(const o of items)if(o.model&&!o.model.size)t
 map.on('moveend',sweep);
 addEventListener('langchange',()=>{if(!walk&&!entering)pad();drawPins()});
 map.on('load',async()=>{document.querySelector('#load')?.remove();pad();map.addLayer(layer3d,'pick');items=await load();await boot();const h=items.find(o=>o.id===decodeURIComponent(location.hash.slice(1)));if(h)go(h)});
-window.__app={pack,writeTo,loading,hitPoint,get walk(){return walk},map,get items(){return items},models};
+window.__app={meas,pack,writeTo,loading,hitPoint,get walk(){return walk},map,get items(){return items},models};
 })();
